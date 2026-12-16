@@ -1,0 +1,700 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Checkers Stars</title>
+    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    <style>
+        :root {
+            --bg-main: #0f111a;
+            --bg-card: #1a1d2d;
+            --bg-accent: #252a40;
+            --gold: #f5b041;
+            --gold-glow: rgba(245, 176, 65, 0.4);
+            --diamond: #38bdf8;
+            --text-main: #ffffff;
+            --text-muted: #94a3b8;
+            --danger: #ef4444;
+            --success: #22c55e;
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; user-select: none; }
+        body { background-color: var(--bg-main); color: var(--text-main); min-height: 100vh; display: flex; flex-direction: column; overflow-x: hidden; }
+        
+        /* Шапка */
+        .header { display: flex; justify-content: space-between; align-items: center; padding: 12px 16px; background: var(--bg-card); border-bottom: 1px solid #2d334d; position: sticky; top: 0; z-index: 10; }
+        .profile-btn { display: flex; align-items: center; gap: 10px; cursor: pointer; }
+        .avatar { width: 42px; height: 42px; border-radius: 50%; background: var(--bg-accent); display: flex; align-items: center; justify-content: center; font-size: 20px; border: 2px solid #475569; object-fit: cover; }
+        .avatar.elite { border-color: var(--gold); box-shadow: 0 0 12px var(--gold-glow); }
+        .user-info { display: flex; flex-direction: column; }
+        .user-name { font-weight: 700; font-size: 14px; display: flex; align-items: center; gap: 4px; }
+        .elite-badge { color: var(--gold); font-size: 12px; }
+        .user-rank { font-size: 11px; color: var(--text-muted); }
+
+        .balances { display: flex; gap: 8px; }
+        .bal-pill { background: var(--bg-accent); padding: 6px 10px; border-radius: 12px; font-size: 13px; font-weight: 700; display: flex; align-items: center; gap: 4px; border: 1px solid #333b58; }
+        .pts-val { color: var(--gold); }
+        .dia-val { color: var(--diamond); }
+        .add-dia { background: var(--diamond); color: #000; border-radius: 50%; width: 16px; height: 16px; display: inline-flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 900; margin-left: 2px; cursor: pointer; }
+
+        /* Экраны */
+        .screen { display: none; flex: 1; padding: 16px; flex-direction: column; gap: 14px; }
+        .screen.active { display: flex; }
+
+        /* Главное меню */
+        .hero-banner { background: linear-gradient(135deg, #1e243b 0%, #131624 100%); border: 1px solid #2e3654; border-radius: 16px; padding: 18px; text-align: center; }
+        .hero-title { font-size: 22px; font-weight: 800; letter-spacing: 0.5px; margin-bottom: 4px; }
+        .hero-sub { font-size: 12px; color: var(--text-muted); }
+        
+        .buffs-bar { display: flex; justify-content: center; gap: 10px; margin-top: 12px; }
+        .buff-tag { background: rgba(255,255,255,0.06); padding: 4px 10px; border-radius: 8px; font-size: 11px; color: #cbd5e1; }
+
+        .menu-btn { background: var(--bg-card); border: 1px solid #2e3654; border-radius: 14px; padding: 16px; display: flex; align-items: center; justify-content: space-between; cursor: pointer; transition: 0.15s; }
+        .menu-btn:active { transform: scale(0.98); background: var(--bg-accent); }
+        .menu-btn.primary { background: linear-gradient(90deg, #2563eb, #1d4ed8); border: none; }
+        .menu-btn.tourney { background: linear-gradient(90deg, #b45309, #d97706); border: none; }
+        .btn-left { display: flex; align-items: center; gap: 12px; }
+        .btn-icon { font-size: 24px; }
+        .btn-text h3 { font-size: 16px; font-weight: 700; }
+        .btn-text p { font-size: 12px; opacity: 0.8; margin-top: 2px; }
+
+        /* Доска шашек */
+        .game-header { display: flex; justify-content: space-between; align-items: center; background: var(--bg-card); padding: 10px 14px; border-radius: 12px; }
+        .opp-info { display: flex; align-items: center; gap: 8px; cursor: pointer; }
+        .turn-badge { padding: 4px 10px; border-radius: 8px; font-size: 12px; font-weight: 700; background: var(--success); color: #000; }
+        .turn-badge.opp { background: var(--danger); color: #fff; }
+
+        .board-wrap { width: 100%; max-width: 380px; aspect-ratio: 1 / 1; margin: 0 auto; background: #2d241e; padding: 8px; border-radius: 12px; box-shadow: 0 10px 25px rgba(0,0,0,0.5); }
+        .board { width: 100%; height: 100%; display: grid; grid-template-columns: repeat(8, 1fr); grid-template-rows: repeat(8, 1fr); border-radius: 6px; overflow: hidden; }
+        .cell { display: flex; align-items: center; justify-content: center; position: relative; }
+        .cell.light { background: #e2cfa5; }
+        .cell.dark { background: #6b4423; }
+        .cell.dark.neon { background: #1e293b; }
+        .cell.light.neon { background: #334155; }
+        .cell.highlight::after { content: ''; width: 32%; height: 32%; background: rgba(34, 197, 94, 0.85); border-radius: 50%; position: absolute; }
+
+        .piece { width: 78%; height: 78%; border-radius: 50%; display: flex; align-items: center; justify-content: center; transition: 0.2s; box-shadow: 0 4px 6px rgba(0,0,0,0.5), inset 0 2px 4px rgba(255,255,255,0.4); position: relative; }
+        .piece.white { background: radial-gradient(circle at 30% 30%, #ffffff, #cbd5e1); border: 2px solid #94a3b8; }
+        .piece.black { background: radial-gradient(circle at 30% 30%, #334155, #0f172a); border: 2px solid #475569; }
+        .piece.gold-skin { background: radial-gradient(circle at 30% 30%, #fde047, #ca8a04); border: 2px solid #fef08a; }
+        .piece.selected { transform: scale(1.12); box-shadow: 0 0 14px #22c55e; border-color: #22c55e; }
+        .piece.king::after { content: '👑'; font-size: 16px; }
+
+        /* Магазин и карточки */
+        .shop-grid { display: flex; flex-direction: column; gap: 10px; }
+        .shop-item { background: var(--bg-card); border: 1px solid #2e3654; border-radius: 12px; padding: 14px; display: flex; justify-content: space-between; align-items: center; }
+        .shop-item h4 { font-size: 15px; margin-bottom: 3px; }
+        .shop-item p { font-size: 12px; color: var(--text-muted); }
+        .buy-btn { background: var(--diamond); color: #000; border: none; padding: 8px 14px; border-radius: 10px; font-weight: 800; font-size: 13px; cursor: pointer; white-space: nowrap; }
+        .buy-btn.stars { background: var(--gold); }
+        .buy-btn:disabled { background: #334155; color: #94a3b8; }
+
+        /* Форма профиля и модалки */
+        .input-group { display: flex; flex-direction: column; gap: 6px; }
+        .input-group label { font-size: 12px; color: var(--text-muted); }
+        .input-group input, .input-group textarea { background: var(--bg-card); border: 1px solid #334155; color: #fff; padding: 12px; border-radius: 10px; font-size: 14px; outline: none; }
+        .avatar-picker { display: flex; gap: 10px; flex-wrap: wrap; }
+        .ava-opt { width: 46px; height: 46px; border-radius: 50%; background: var(--bg-card); display: flex; align-items: center; justify-content: center; font-size: 22px; border: 2px solid transparent; cursor: pointer; }
+        .ava-opt.active { border-color: var(--gold); background: var(--bg-accent); }
+
+        .stats-box { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; background: var(--bg-card); padding: 12px; border-radius: 12px; text-align: center; }
+        .stat-num { font-size: 18px; font-weight: 800; }
+        .stat-lbl { font-size: 11px; color: var(--text-muted); }
+
+        .back-btn { background: var(--bg-accent); color: #fff; border: none; padding: 12px; border-radius: 12px; font-weight: 700; cursor: pointer; text-align: center; margin-top: auto; }
+        
+        .modal { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.8); z-index: 50; align-items: center; justify-content: center; padding: 20px; }
+        .modal.active { display: flex; }
+        .modal-card { background: var(--bg-card); border: 1px solid #334155; border-radius: 16px; padding: 20px; width: 100%; max-width: 340px; display: flex; flex-direction: column; gap: 12px; }
+    </style>
+</head>
+<body>
+
+    <!-- Верхняя панель -->
+    <div class="header">
+        <div class="profile-btn" onclick="openScreen('profile')">
+            <div id="hdr-ava" class="avatar">♟️</div>
+            <div class="user-info">
+                <div class="user-name">
+                    <span id="hdr-name">Игрок</span>
+                    <span id="hdr-elite" class="elite-badge" style="display:none;">👑 ЭЛИТА</span>
+                </div>
+                <div class="user-rank" id="hdr-rank">Ранг: Новичок (D)</div>
+            </div>
+        </div>
+        <div class="balances">
+            <div class="bal-pill"><span class="pts-val" id="hdr-pts">1000</span> PTS</div>
+            <div class="bal-pill" onclick="openScreen('shop')">
+                <span class="dia-val" id="hdr-dia">0</span> 💎
+                <span class="add-dia">+</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- ГЛАВНОЕ МЕНЮ -->
+    <div id="screen-menu" class="screen active">
+        <div class="hero-banner">
+            <div class="hero-title">РУССКИЕ ШАШКИ</div>
+            <div class="hero-sub">Ладдер сезон • Dota 1 PTS система</div>
+            <div class="buffs-bar">
+                <div class="buff-tag">🛡️ Броня: <b id="menu-armor">0</b></div>
+                <div class="buff-tag">⚡ Бонус x2: <b id="menu-bonus">0</b></div>
+            </div>
+        </div>
+
+        <div class="menu-btn primary" onclick="startMatch('online')">
+            <div class="btn-left">
+                <div class="btn-icon">⚔️</div>
+                <div class="btn-text">
+                    <h3>Играть онлайн</h3>
+                    <p>Рейтинговый матч (+25 / -25 PTS)</p>
+                </div>
+            </div>
+            <div>➔</div>
+        </div>
+
+        <div class="menu-btn tourney" onclick="openModal('modal-tourney')">
+            <div class="btn-left">
+                <div class="btn-icon">🏆</div>
+                <div class="btn-text">
+                    <h3>Турнир 1х1 на 💎</h3>
+                    <p>Ставка бриллиантов • Победитель забирает всё</p>
+                </div>
+            </div>
+            <div>➔</div>
+        </div>
+
+        <div class="menu-btn" onclick="startMatch('bot')">
+            <div class="btn-left">
+                <div class="btn-icon">🤖</div>
+                <div class="btn-text">
+                    <h3>Играть с компьютером</h3>
+                    <p>Тренировка без риска потерять PTS</p>
+                </div>
+            </div>
+            <div>➔</div>
+        </div>
+
+        <div class="menu-btn" onclick="openScreen('shop')">
+            <div class="btn-left">
+                <div class="btn-icon">🛒</div>
+                <div class="btn-text">
+                    <h3>Магазин и Перки</h3>
+                    <p>Я Элита, Ладдер-броня, Скины, 💎 за Stars</p>
+                </div>
+            </div>
+            <div>➔</div>
+        </div>
+
+        <div class="menu-btn" onclick="inviteFriend()">
+            <div class="btn-left">
+                <div class="btn-icon">🤝</div>
+                <div class="btn-text">
+                    <h3>Позвать друга</h3>
+                    <p>Отправить приглашение в Telegram</p>
+                </div>
+            </div>
+            <div>📤</div>
+        </div>
+    </div>
+
+    <!-- ПРОФИЛЬ ИГРОКА -->
+    <div id="screen-profile" class="screen">
+        <h3>Настройка профиля</h3>
+        <div class="stats-box">
+            <div><div class="stat-num" style="color:var(--success)" id="st-win">0</div><div class="stat-lbl">Победы</div></div>
+            <div><div class="stat-num" style="color:var(--danger)" id="st-loss">0</div><div class="stat-lbl">Поражения</div></div>
+            <div><div class="stat-num" style="color:var(--text-muted)" id="st-draw">0</div><div class="stat-lbl">Ничьи</div></div>
+        </div>
+
+        <div class="input-group">
+            <label>Выберите аватар</label>
+            <div class="avatar-picker" id="ava-picker">
+                <div class="ava-opt active" onclick="selectAva('♟️', this)">♟️</div>
+                <div class="ava-opt" onclick="selectAva('🦁', this)">🦁</div>
+                <div class="ava-opt" onclick="selectAva('🐺', this)">🐺</div>
+                <div class="ava-opt" onclick="selectAva('👑', this)">👑</div>
+                <div class="ava-opt" onclick="selectAva('🔥', this)">🔥</div>
+                <div class="ava-opt" onclick="selectAva('🐉', this)">🐉</div>
+            </div>
+        </div>
+
+        <div class="input-group">
+            <label>Игровое имя</label>
+            <input type="text" id="inp-name" maxlength="20" placeholder="Введите имя">
+        </div>
+
+        <div class="input-group">
+            <label>О себе (Био — видно соперникам)</label>
+            <textarea id="inp-bio" rows="2" maxlength="80" placeholder="Например: Играю только на победу!"></textarea>
+        </div>
+
+        <button class="buy-btn" style="padding:14px; font-size:15px;" onclick="saveProfile()">Сохранить изменения</button>
+        <button class="back-btn" onclick="openScreen('menu')">← Назад в меню</button>
+    </div>
+
+    <!-- МАГАЗИН -->
+    <div id="screen-shop" class="screen">
+        <h3>Пополнить 💎 за Telegram Stars</h3>
+        <div class="shop-grid">
+            <div class="shop-item">
+                <div><h4>50 Бриллиантов 💎</h4><p>Стартовый набор</p></div>
+                <button class="buy-btn stars" onclick="buyStars(50, 25)">25 ⭐</button>
+            </div>
+            <div class="shop-item">
+                <div><h4>250 Бриллиантов 💎</h4><p>Выгодный пакет (+25 бонус)</p></div>
+                <button class="buy-btn stars" onclick="buyStars(250, 100)">100 ⭐</button>
+            </div>
+        </div>
+
+        <h3 style="margin-top:8px;">Dota 1 Перки и Скины</h3>
+        <div class="shop-grid">
+            <div class="shop-item">
+                <div><h4>👑 Статус «Я Элита»</h4><p>Золотая рамка, корона в бою и VIP-статус</p></div>
+                <button class="buy-btn" id="btn-buy-elite" onclick="buyItem('elite', 100)">100 💎</button>
+            </div>
+            <div class="shop-item">
+                <div><h4>🛡️ Ладдер-броня (3 игры)</h4><p>Защищает от снятия PTS при поражении</p></div>
+                <button class="buy-btn" onclick="buyItem('armor', 30)">30 💎</button>
+            </div>
+            <div class="shop-item">
+                <div><h4>⚡ Ладдер-бонус x2 (3 победы)</h4><p>+50 PTS вместо +25 PTS за победу</p></div>
+                <button class="buy-btn" onclick="buyItem('bonus', 40)">40 💎</button>
+            </div>
+            <div class="shop-item">
+                <div><h4>🧹 Очистка статистики</h4><p>Сброс Побед / Поражений в 0 / 0</p></div>
+                <button class="buy-btn" onclick="buyItem('clear', 25)">25 💎</button>
+            </div>
+            <div class="shop-item">
+                <div><h4>✨ Золотые шашки (Скин)</h4><p>Роскошный скин шашек на доске</p></div>
+                <button class="buy-btn" id="btn-buy-skin" onclick="buyItem('goldSkin', 80)">80 💎</button>
+            </div>
+        </div>
+
+        <button class="back-btn" onclick="openScreen('menu')">← Назад в меню</button>
+    </div>
+
+    <!-- ИГРОВАЯ ДОСКА -->
+    <div id="screen-game" class="screen">
+        <div class="game-header">
+            <div class="opp-info" onclick="openModal('modal-opp')">
+                <div class="avatar" id="opp-ava">🤖</div>
+                <div>
+                    <div class="user-name"><span id="opp-name">Соперник</span> <span id="opp-elite" style="color:var(--gold);display:none;">👑</span></div>
+                    <div class="user-rank" id="opp-pts">1000 PTS • Нажми для инфо</div>
+                </div>
+            </div>
+            <div class="turn-badge" id="turn-indicator">Ваш ход</div>
+        </div>
+
+        <div class="board-wrap">
+            <div class="board" id="board"></div>
+        </div>
+
+        <div style="display:flex; gap:10px; margin-top:auto;">
+            <button class="back-btn" style="flex:1; background:#334155;" onclick="surrenderGame()">🏳️ Сдаться</button>
+        </div>
+    </div>
+
+    <!-- МОДАЛКА: ВЫБОР СТАВКИ ТУРНИРА 1х1 -->
+    <div id="modal-tourney" class="modal">
+        <div class="modal-card">
+            <h3>🏆 Турнир 1х1 на Бриллианты</h3>
+            <p style="font-size:12px; color:var(--text-muted);">Выберите взнос. Победитель забирает банк матча (комиссия 10%).</p>
+            <button class="buy-btn" style="padding:12px;" onclick="startTourney(10)">Взнос 10 💎 ➔ Приз 18 💎</button>
+            <button class="buy-btn" style="padding:12px;" onclick="startTourney(50)">Взнос 50 💎 ➔ Приз 90 💎</button>
+            <button class="buy-btn" style="padding:12px;" onclick="startTourney(100)">Взнос 100 💎 ➔ Приз 180 💎</button>
+            <button class="back-btn" onclick="closeModal('modal-tourney')">Отмена</button>
+        </div>
+    </div>
+
+    <!-- МОДАЛКА: ПРОФИЛЬ СОПЕРНИКА -->
+    <div id="modal-opp" class="modal">
+        <div class="modal-card">
+            <div style="display:flex; align-items:center; gap:12px;">
+                <div class="avatar elite" id="m-opp-ava">🐺</div>
+                <div>
+                    <h3 id="m-opp-name">Игрок</h3>
+                    <p style="font-size:12px; color:var(--gold);" id="m-opp-pts">1050 PTS</p>
+                </div>
+            </div>
+            <p style="font-size:13px; background:var(--bg-main); padding:10px; border-radius:8px;" id="m-opp-bio">Био соперника</p>
+            <div class="stats-box">
+                <div><div class="stat-num" style="color:var(--success)" id="m-opp-w">12</div><div class="stat-lbl">Победы</div></div>
+                <div><div class="stat-num" style="color:var(--danger)" id="m-opp-l">5</div><div class="stat-lbl">Поражения</div></div>
+                <div><div class="stat-num" id="m-opp-d">1</div><div class="stat-lbl">Ничьи</div></div>
+            </div>
+            <button class="buy-btn" onclick="alert('Запрос в друзья отправлен!')">➕ Добавить в друзья</button>
+            <button class="back-btn" onclick="closeModal('modal-opp')">Закрыть</button>
+        </div>
+    </div>
+
+    <script>
+        const tg = window.Telegram?.WebApp;
+        if (tg) { tg.expand(); tg.ready(); }
+
+        // Состояние игрока (сохраняется в памяти устройства)
+        let state = JSON.parse(localStorage.getItem('checkers_state')) || {
+            name: tg?.initDataUnsafe?.user?.first_name || 'Игрок',
+            ava: '♟️',
+            bio: 'Готов к партии в русские шашки!',
+            pts: 1000,
+            diamonds: 50, // Стартовый бонус для теста
+            wins: 0,
+            losses: 0,
+            draws: 0,
+            elite: false,
+            armor: 0,
+            bonus: 0,
+            goldSkin: false
+        };
+
+        function saveState() {
+            localStorage.setItem('checkers_state', JSON.stringify(state));
+            updateUI();
+        }
+
+        function getRank(pts) {
+            if (pts < 900) return 'Новичок (D-)';
+            if (pts < 1100) return 'Боец (D)';
+            if (pts < 1300) return 'Опытный (C)';
+            if (pts < 1600) return 'Мастер (B)';
+            if (pts < 2000) return 'Гроссмейстер (A)';
+            return 'Легенда Ладдера (S)';
+        }
+
+        function updateUI() {
+            document.getElementById('hdr-name').innerText = state.name;
+            document.getElementById('hdr-ava').innerText = state.ava;
+            document.getElementById('hdr-ava').className = state.elite ? 'avatar elite' : 'avatar';
+            document.getElementById('hdr-elite').style.display = state.elite ? 'inline' : 'none';
+            document.getElementById('hdr-rank').innerText = getRank(state.pts);
+            document.getElementById('hdr-pts').innerText = state.pts;
+            document.getElementById('hdr-dia').innerText = state.diamonds;
+
+            document.getElementById('menu-armor').innerText = state.armor;
+            document.getElementById('menu-bonus').innerText = state.bonus;
+
+            document.getElementById('st-win').innerText = state.wins;
+            document.getElementById('st-loss').innerText = state.losses;
+            document.getElementById('st-draw').innerText = state.draws;
+            document.getElementById('inp-name').value = state.name;
+            document.getElementById('inp-bio').value = state.bio;
+
+            if (state.elite) {
+                const b = document.getElementById('btn-buy-elite');
+                b.innerText = 'Куплено'; b.disabled = true;
+            }
+            if (state.goldSkin) {
+                const s = document.getElementById('btn-buy-skin');
+                s.innerText = 'Куплено'; s.disabled = true;
+            }
+        }
+
+        function openScreen(id) {
+            document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+            document.getElementById('screen-' + id).classList.add('active');
+            updateUI();
+        }
+
+        function openModal(id) { document.getElementById(id).classList.add('active'); }
+        function closeModal(id) { document.getElementById(id).classList.remove('active'); }
+
+        let tempAva = state.ava;
+        function selectAva(emoji, el) {
+            tempAva = emoji;
+            document.querySelectorAll('.ava-opt').forEach(e => e.classList.remove('active'));
+            el.classList.add('active');
+        }
+
+        function saveProfile() {
+            const n = document.getElementById('inp-name').value.trim();
+            if (n) state.name = n;
+            state.bio = document.getElementById('inp-bio').value.trim();
+            state.ava = tempAva;
+            saveState();
+            openScreen('menu');
+        }
+
+        function buyStars(diaAmount, starsCost) {
+            // Здесь на следующем шаге подключим реальный счет Telegram Stars
+            alert(`Запрос счета на ${starsCost} Telegram Stars...\n(Для теста начислено +${diaAmount} 💎)`);
+            state.diamonds += diaAmount;
+            saveState();
+        }
+
+        function buyItem(type, cost) {
+            if (state.diamonds < cost) return alert('Недостаточно бриллиантов 💎! Пополните баланс.');
+            state.diamonds -= cost;
+            if (type === 'elite') state.elite = true;
+            if (type === 'armor') state.armor += 3;
+            if (type === 'bonus') state.bonus += 3;
+            if (type === 'clear') { state.wins = 0; state.losses = 0; state.draws = 0; alert('Статистика очищена!'); }
+            if (type === 'goldSkin') state.goldSkin = true;
+            saveState();
+        }
+
+        function inviteFriend() {
+            const text = encodeURIComponent('Го в Русские Шашки! Рейтинг как в Dota 1, турниры на бриллианты 💎');
+            const url = `https://t.me/share/url?url=https://t.me/CheckersStars_bot&text=${text}`;
+            if (tg) tg.openTelegramLink(url); else window.open(url, '_blank');
+        }
+
+        // --- ЛОГИКА РУССКИХ ШАШЕК ---
+        let board = [];
+        let selected = null;
+        let validMoves = [];
+        let turn = 'w';
+        let gameMode = 'bot';
+        let tourneyPrize = 0;
+
+        function startTourney(bet) {
+            if (state.diamonds < bet) return alert('Не хватает бриллиантов для ставки!');
+            state.diamonds -= bet;
+            saveState();
+            closeModal('modal-tourney');
+            tourneyPrize = Math.floor(bet * 2 * 0.9);
+            startMatch('tourney');
+        }
+
+        function startMatch(mode) {
+            gameMode = mode;
+            if (mode !== 'tourney') tourneyPrize = 0;
+
+            // Настройка соперника
+            if (mode === 'bot') {
+                document.getElementById('opp-ava').innerText = '🤖';
+                document.getElementById('opp-name').innerText = 'Компьютер (ИИ)';
+                document.getElementById('opp-pts').innerText = 'Тренировка';
+                document.getElementById('opp-elite').style.display = 'none';
+            } else {
+                const names = ['Dendi_Checker', 'ShadowFiend', 'KazanKing', 'TashkentPro'];
+                const rName = names[Math.floor(Math.random() * names.length)];
+                const rPts = state.pts + Math.floor(Math.random() * 60 - 30);
+                document.getElementById('opp-ava').innerText = '🐺';
+                document.getElementById('opp-name').innerText = rName;
+                document.getElementById('opp-pts').innerText = rPts + ' PTS • Нажми для инфо';
+                document.getElementById('opp-elite').style.display = 'inline';
+                
+                document.getElementById('m-opp-name').innerText = rName;
+                document.getElementById('m-opp-pts').innerText = rPts + ' PTS • ЭЛИТА';
+                document.getElementById('m-opp-bio').innerText = 'Люблю русские шашки и ладдер!';
+            }
+
+            initBoard();
+            openScreen('game');
+        }
+
+        function initBoard() {
+            board = Array(8).fill(null).map(() => Array(8).fill(null));
+            for (let r = 0; r < 8; r++) {
+                for (let c = 0; c < 8; c++) {
+                    if ((r + c) % 2 === 1) {
+                        if (r < 3) board[r][c] = { color: 'b', king: false };
+                        if (r > 4) board[r][c] = { color: 'w', king: false };
+                    }
+                }
+            }
+            turn = 'w';
+            selected = null;
+            validMoves = [];
+            renderBoard();
+        }
+
+        function getMovesForPiece(r, c, bState) {
+            const p = bState[r][c];
+            if (!p) return [];
+            let captures = [];
+            let steps = [];
+            const dirs = [[-1, -1], [-1, 1], [1, -1], [1, 1]];
+
+            for (let [dr, dc] of dirs) {
+                if (!p.king) {
+                    // Простая шашка: бьет вперед и назад, ходит только вперед
+                    const nr = r + dr, nc = c + dc;
+                    const jr = r + dr * 2, jc = c + dc * 2;
+                    if (jr >= 0 && jr < 8 && jc >= 0 && jc < 8 && bState[nr][nc] && bState[nr][nc].color !== p.color && !bState[jr][jc]) {
+                        captures.push({ r: jr, c: jc, cap: { r: nr, c: nc } });
+                    }
+                    const forward = p.color === 'w' ? -1 : 1;
+                    if (dr === forward && nr >= 0 && nr < 8 && nc >= 0 && nc < 8 && !bState[nr][nc]) {
+                        steps.push({ r: nr, c: nc, cap: null });
+                    }
+                } else {
+                    // Летающая дамка в русских шашках
+                    let step = 1;
+                    let enemy = null;
+                    while (true) {
+                        const nr = r + dr * step, nc = c + dc * step;
+                        if (nr < 0 || nr >= 8 || nc < 0 || nc >= 8) break;
+                        const cell = bState[nr][nc];
+                        if (!cell) {
+                            if (!enemy) steps.push({ r: nr, c: nc, cap: null });
+                            else captures.push({ r: nr, c: nc, cap: enemy });
+                        } else if (cell.color === p.color) {
+                            break;
+                        } else {
+                            if (enemy) break; // Вторая шашка подряд
+                            enemy = { r: nr, c: nc };
+                        }
+                        step++;
+                    }
+                }
+            }
+            return captures.length > 0 ? captures : steps;
+        }
+
+        function getAllAvailableMoves(color) {
+            let allCaptures = [];
+            let allSteps = [];
+            for (let r = 0; r < 8; r++) {
+                for (let c = 0; c < 8; c++) {
+                    if (board[r][c]?.color === color) {
+                        const moves = getMovesForPiece(r, c, board);
+                        moves.forEach(m => {
+                            if (m.cap) allCaptures.push({ from: { r, c }, ...m });
+                            else allSteps.push({ from: { r, c }, ...m });
+                        });
+                    }
+                }
+            }
+            // Обязательное взятие!
+            return allCaptures.length > 0 ? allCaptures : allSteps;
+        }
+
+        function renderBoard() {
+            const el = document.getElementById('board');
+            el.innerHTML = '';
+            document.getElementById('turn-indicator').innerText = turn === 'w' ? 'Ваш ход' : 'Ход соперника...';
+            document.getElementById('turn-indicator').className = turn === 'w' ? 'turn-badge' : 'turn-badge opp';
+
+            for (let r = 0; r < 8; r++) {
+                for (let c = 0; c < 8; c++) {
+                    const cell = document.createElement('div');
+                    const isDark = (r + c) % 2 === 1;
+                    cell.className = 'cell ' + (isDark ? 'dark' : 'light');
+                    if (validMoves.some(m => m.r === r && m.c === c)) cell.classList.add('highlight');
+                    
+                    cell.onclick = () => onCellClick(r, c);
+
+                    const p = board[r][c];
+                    if (p) {
+                        const piece = document.createElement('div');
+                        let cls = 'piece ' + (p.color === 'w' ? 'white' : 'black');
+                        if (p.color === 'w' && state.goldSkin) cls += ' gold-skin';
+                        if (p.king) cls += ' king';
+                        if (selected && selected.r === r && selected.c === c) cls += ' selected';
+                        piece.className = cls;
+                        cell.appendChild(piece);
+                    }
+                    el.appendChild(cell);
+                }
+            }
+        }
+
+        function onCellClick(r, c) {
+            if (turn !== 'w') return;
+            const allMoves = getAllAvailableMoves('w');
+            if (allMoves.length === 0) return finishGame(false);
+
+            const move = validMoves.find(m => m.r === r && m.c === c);
+            if (move && selected) {
+                executeMove(selected, move);
+                return;
+            }
+
+            if (board[r][c]?.color === 'w') {
+                const pieceMoves = allMoves.filter(m => m.from.r === r && m.from.c === c);
+                if (pieceMoves.length > 0) {
+                    selected = { r, c };
+                    validMoves = pieceMoves;
+                    renderBoard();
+                } else {
+                    if (tg?.HapticFeedback) tg.HapticFeedback.notificationOccurred('warning');
+                }
+            }
+        }
+
+        function executeMove(from, move) {
+            const p = board[from.r][from.c];
+            board[from.r][from.c] = null;
+            board[move.r][move.c] = p;
+            if (move.cap) board[move.cap.r][move.cap.c] = null;
+
+            // Превращение в дамку
+            if (p.color === 'w' && move.r === 0) p.king = true;
+            if (p.color === 'b' && move.r === 7) p.king = true;
+
+            // Проверка серийного взятия (мульти-бой)
+            if (move.cap) {
+                const nextCaps = getMovesForPiece(move.r, move.c, board).filter(m => m.cap);
+                if (nextCaps.length > 0) {
+                    selected = { r: move.r, c: move.c };
+                    validMoves = nextCaps;
+                    renderBoard();
+                    if (p.color === 'b') setTimeout(() => executeMove({ r: move.r, c: move.c }, nextCaps[0]), 500);
+                    return;
+                }
+            }
+
+            selected = null;
+            validMoves = [];
+            turn = turn === 'w' ? 'b' : 'w';
+            renderBoard();
+
+            const nextMoves = getAllAvailableMoves(turn);
+            if (nextMoves.length === 0) {
+                finishGame(turn === 'b'); // Если у черных нет ходов — победили белые
+                return;
+            }
+
+            if (turn === 'b') {
+                setTimeout(botTurn, 600);
+            }
+        }
+
+        function botTurn() {
+            const moves = getAllAvailableMoves('b');
+            if (moves.length === 0) return finishGame(true);
+            const chosen = moves[Math.floor(Math.random() * moves.length)];
+            executeMove(chosen.from, chosen);
+        }
+
+        function surrenderGame() {
+            if (confirm('Точно сдаться?')) finishGame(false);
+        }
+
+        function finishGame(isWin) {
+            if (gameMode === 'bot') {
+                alert(isWin ? '🎉 Победа над компьютером!' : '😔 Компьютер победил.');
+            } else {
+                if (isWin) {
+                    state.wins++;
+                    let gain = 25;
+                    if (state.bonus > 0) { gain = 50; state.bonus--; }
+                    state.pts += gain;
+                    if (tourneyPrize > 0) {
+                        state.diamonds += tourneyPrize;
+                        alert(`🏆 ПОБЕДА В ТУРНИРЕ!\n+${gain} PTS и +${tourneyPrize} 💎`);
+                    } else {
+                        alert(`🎉 ПОБЕДА!\n+${gain} PTS (Теперь: ${state.pts} PTS)`);
+                    }
+                } else {
+                    state.losses++;
+                    if (state.armor > 0) {
+                        state.armor--;
+                        alert(`🛡️ Поражение, но сработала Ладдер-броня!\nPTS не сняты (Осталось брони: ${state.armor})`);
+                    } else {
+                        state.pts = Math.max(0, state.pts - 25);
+                        alert(`😔 Поражение.\n-25 PTS (Теперь: ${state.pts} PTS)`);
+                    }
+                }
+                saveState();
+            }
+            openScreen('menu');
+        }
+
+        updateUI();
+    </script>
+</body>
+</html>
