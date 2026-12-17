@@ -371,6 +371,11 @@
     color: #0f172a;
     box-shadow: 0 3px 0 #78350f;
   }
+  .btn-sec {
+    background: #1e3a5f;
+    border: 1px solid rgba(148, 163, 184, 0.35);
+    color: var(--text);
+  }
 
   .status-banner {
     background: var(--card-2);
@@ -421,7 +426,53 @@
   .lb-left { display: flex; align-items: center; gap: 10px; }
   .lb-pos { width: 24px; font-weight: 900; color: var(--gold-light); }
 
-  /* 3D ДОСКА И КОНТРАСТНЫЕ ШАШКИ (ИСПРАВЛЕНЫ КВАДРАТНЫЕ КЛЕТКИ) */
+  /* ТАЙМЕР И КНОПКИ В ИГРЕ */
+  .timer-pill {
+    background: #081224;
+    border: 1px solid var(--gold);
+    color: var(--gold-light);
+    padding: 4px 9px;
+    border-radius: 8px;
+    font-size: 12px;
+    font-weight: 900;
+    min-width: 48px;
+    text-align: center;
+  }
+  .timer-pill.danger {
+    border-color: var(--red);
+    color: #fca5a5;
+    animation: pulse-danger 0.8s infinite;
+  }
+  @keyframes pulse-danger {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.55; }
+  }
+  .game-actions {
+    display: flex;
+    gap: 6px;
+  }
+  .btn-draw {
+    background: #1d4ed8;
+    border: 1px solid rgba(147, 197, 253, 0.45);
+    color: #fff;
+    padding: 6px 11px;
+    border-radius: 8px;
+    font-size: 12px;
+    font-weight: 800;
+    cursor: pointer;
+  }
+  .btn-resign {
+    background: var(--red);
+    border: none;
+    color: #fff;
+    padding: 6px 11px;
+    border-radius: 8px;
+    font-size: 12px;
+    font-weight: 800;
+    cursor: pointer;
+  }
+
+  /* 3D ДОСКА И КОНТРАСТНЫЕ ШАШКИ (КРАЯ НЕ РЕЖУТСЯ, РЯДЫ НЕ РАСТЯГИВАЮТСЯ) */
   .stage-3d {
     width: 100%;
     max-width: 368px;
@@ -453,8 +504,8 @@
     align-items: center;
     justify-content: center;
     position: relative;
-    overflow: hidden;
     aspect-ratio: 1 / 1;
+    /* БЕЗ overflow: hidden, чтобы края выделенной шашки не обрезались */
   }
   .cell.light { background: #e8dcc4; }
   .cell.dark { background: #2d4263; }
@@ -512,6 +563,7 @@
   .checker-disc.must-continue {
     outline: 2.5px solid #34d399;
     transform: translateY(-7px) scale(1.08);
+    z-index: 10;
   }
 
   .flying-piece {
@@ -618,6 +670,11 @@
     flex-direction: column;
     gap: 12px;
   }
+  .modal-btns {
+    display: flex;
+    gap: 8px;
+  }
+  .modal-btns .act-btn { flex: 1; }
   .back-btn {
     background: var(--card);
     border: 1px solid rgba(148, 163, 184, 0.25);
@@ -774,11 +831,12 @@
 <!-- ИГРОВАЯ ДОСКА -->
 <div class="screen" id="screen-game">
   <div style="display:flex;flex-direction:column;align-items:center;gap:8px">
-    <div style="width:100%;max-width:368px;background:var(--card);border:1px solid var(--border);border-radius:11px;padding:8px 12px;display:flex;justify-content:space-between;align-items:center;font-size:13px">
-      <span id="opp-label">🤖 Бот</span>
-      <div style="display:flex;align-items:center;gap:8px">
-        <button onclick="toggleCamera()" style="background:var(--card-2);border:1px solid var(--border);color:var(--gold-light);padding:4px 8px;border-radius:7px;font-size:11px;font-weight:800">3D / 2D</button>
-        <span id="turn-badge" style="color:var(--gold-light);font-weight:800">Ваш ход</span>
+    <div style="width:100%;max-width:368px;background:var(--card);border:1px solid var(--border);border-radius:11px;padding:8px 10px;display:flex;justify-content:space-between;align-items:center;font-size:12px;gap:6px">
+      <span id="opp-label" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">🤖 Бот</span>
+      <div style="display:flex;align-items:center;gap:6px;flex-shrink:0">
+        <span class="timer-pill" id="turn-timer">30с</span>
+        <button onclick="toggleCamera()" style="background:var(--card-2);border:1px solid var(--border);color:var(--gold-light);padding:4px 7px;border-radius:7px;font-size:11px;font-weight:800">3D/2D</button>
+        <span id="turn-badge" style="color:var(--gold-light);font-weight:800;font-size:11px">Ваш ход</span>
       </div>
     </div>
 
@@ -788,9 +846,12 @@
       </div>
     </div>
 
-    <div style="width:100%;max-width:368px;background:var(--card);border:1px solid var(--border);border-radius:11px;padding:8px 12px;display:flex;justify-content:space-between;align-items:center;font-size:13px">
-      <span id="me-label">Вы</span>
-      <button onclick="resignGame()" style="background:var(--red);border:none;color:#fff;padding:6px 12px;border-radius:8px;font-size:12px;font-weight:800">Сдаться</button>
+    <div style="width:100%;max-width:368px;background:var(--card);border:1px solid var(--border);border-radius:11px;padding:8px 10px;display:flex;justify-content:space-between;align-items:center;font-size:13px;gap:8px">
+      <span id="me-label" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">Вы</span>
+      <div class="game-actions">
+        <button class="btn-draw" onclick="offerDraw()">Ничья</button>
+        <button class="btn-resign" onclick="confirmResign()">Сдаться</button>
+      </div>
     </div>
   </div>
 </div>
@@ -844,18 +905,22 @@
   </button>
 </nav>
 
-<!-- МОДАЛКА -->
+<!-- МОДАЛКА (1 ИЛИ 2 КНОПКИ) -->
 <div class="modal" id="modal">
   <div class="modal-box">
     <h3 id="modal-title">Заголовок</h3>
     <p id="modal-text" style="font-size:13px;color:var(--muted)"></p>
-    <button class="act-btn btn-buy" id="modal-btn" onclick="closeModal()">Закрыть</button>
+    <div class="modal-btns">
+      <button class="act-btn btn-buy" id="modal-btn" onclick="closeModal()">Закрыть</button>
+      <button class="act-btn btn-sec" id="modal-btn2" style="display:none" onclick="closeModal()">Отмена</button>
+    </div>
   </div>
 </div>
 
 <script>
 const SERVER_URL = 'https://checkers-stars-server.onrender.com';
 const WS_URL = 'wss://checkers-stars-server.onrender.com';
+const TURN_SECONDS = 30;
 const tg = window.Telegram && window.Telegram.WebApp;
 if (tg) { tg.ready(); tg.expand(); }
 
@@ -915,19 +980,54 @@ function connectWS() {
       animateAndApplyMove(msg.from.r, msg.from.c, msg.move, (hasMoreCap) => {
         if (hasMoreCap) {
           forcedPiece = { r: msg.move.r, c: msg.move.c };
+          resetTurnTimer();
           renderBoard();
           return;
         }
         forcedPiece = null;
         turn = myColor;
+        resetTurnTimer();
         renderBoard();
       });
     }
+    if (msg.type === 'draw_offer') {
+      openConfirmModal(
+        'Предложение ничьей',
+        'Соперник предлагает завершить партию вничью.',
+        'Принять',
+        () => {
+          closeModal();
+          stopTurnTimer();
+          gameEnded = true;
+          if (ws && ws.readyState === WebSocket.OPEN) {
+            ws.send(JSON.stringify({ type: 'draw_accept', roomId }));
+          }
+          openModal('Ничья!', 'Партия завершена по обоюдному согласию.', 'В меню', () => { closeModal(); showScreen('home'); });
+        },
+        'Отклонить',
+        () => {
+          closeModal();
+          if (ws && ws.readyState === WebSocket.OPEN) {
+            ws.send(JSON.stringify({ type: 'draw_decline', roomId }));
+          }
+        }
+      );
+    }
+    if (msg.type === 'draw_accept') {
+      stopTurnTimer();
+      gameEnded = true;
+      openModal('Ничья!', 'Соперник принял ваше предложение ничьей.', 'В меню', () => { closeModal(); showScreen('home'); });
+    }
+    if (msg.type === 'draw_decline') {
+      openModal('Отказ', 'Соперник отклонил предложение ничьей. Игра продолжается.', 'Ок', closeModal);
+    }
     if (msg.type === 'match_result') {
+      stopTurnTimer();
+      gameEnded = true;
       userState = { ...userState, ...msg.user };
       renderUI();
       openModal(
-        msg.win ? 'ПОБЕДА!' : 'ПОРАЖЕНИЕ',
+        msg.draw ? 'НИЧЬЯ' : (msg.win ? 'ПОБЕДА!' : 'ПОРАЖЕНИЕ'),
         `Рейтинг: ${msg.ptsDelta > 0 ? '+' : ''}${msg.ptsDelta} PTS` + (msg.prize ? ` | Приз: +${msg.prize} 💎` : ''),
         'В меню',
         () => { closeModal(); showScreen('home'); }
@@ -1022,6 +1122,7 @@ function setActiveNav(key) {
 }
 
 function showScreen(name) {
+  if (name !== 'game') stopTurnTimer();
   document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
   document.getElementById('screen-' + name).classList.add('active');
   if (['home', 'tourney', 'rating', 'profile'].includes(name)) setActiveNav(name);
@@ -1035,10 +1136,26 @@ function openModal(title, text, btnText, onBtn) {
   document.getElementById('modal-title').textContent = title;
   document.getElementById('modal-text').textContent = text;
   const btn = document.getElementById('modal-btn');
+  const btn2 = document.getElementById('modal-btn2');
   btn.textContent = btnText;
   btn.onclick = onBtn;
+  btn2.style.display = 'none';
   document.getElementById('modal').classList.add('active');
 }
+
+function openConfirmModal(title, text, okText, onOk, cancelText, onCancel) {
+  document.getElementById('modal-title').textContent = title;
+  document.getElementById('modal-text').textContent = text;
+  const btn = document.getElementById('modal-btn');
+  const btn2 = document.getElementById('modal-btn2');
+  btn.textContent = okText;
+  btn.onclick = onOk;
+  btn2.textContent = cancelText;
+  btn2.onclick = onCancel;
+  btn2.style.display = 'block';
+  document.getElementById('modal').classList.add('active');
+}
+
 function closeModal() { document.getElementById('modal').classList.remove('active'); }
 
 // МАГАЗИН: ТОЛЬКО DIAMONDS, VIP И ELITE
@@ -1147,7 +1264,7 @@ function saveProfile() {
   showScreen('home');
 }
 
-// ЛОГИКА РУССКИХ ШАШЕК С ПОЛНОЙ ЦЕПОЧКОЙ ВЗЯТИЙ (2, 3+ ШАШКИ ЗА ХОД)
+// ЛОГИКА РУССКИХ ШАШЕК С ТАЙМЕРОМ 30 СЕК, НИЧЬЕЙ И ЦЕПОЧКОЙ ВЗЯТИЙ
 let board = [];
 let selected = null;
 let validMoves = [];
@@ -1157,6 +1274,54 @@ let gameMode = 'bot';
 let roomId = null;
 let myColor = 'w';
 let isAnimating = false;
+let gameEnded = false;
+let timeLeft = TURN_SECONDS;
+let turnTimerId = null;
+
+function stopTurnTimer() {
+  if (turnTimerId) {
+    clearInterval(turnTimerId);
+    turnTimerId = null;
+  }
+}
+
+function updateTimerUI() {
+  const el = document.getElementById('turn-timer');
+  if (!el) return;
+  el.textContent = `${timeLeft}с`;
+  el.classList.toggle('danger', timeLeft <= 10);
+}
+
+function resetTurnTimer() {
+  stopTurnTimer();
+  if (gameEnded) return;
+  timeLeft = TURN_SECONDS;
+  updateTimerUI();
+  turnTimerId = setInterval(() => {
+    if (gameEnded) { stopTurnTimer(); return; }
+    timeLeft--;
+    updateTimerUI();
+    if (timeLeft <= 0) {
+      stopTurnTimer();
+      handleTurnTimeout();
+    }
+  }, 1000);
+}
+
+function handleTurnTimeout() {
+  gameEnded = true;
+  if (turn === myColor) {
+    if (gameMode === 'online' && ws && roomId) {
+      ws.send(JSON.stringify({ type: 'game_over', roomId, winnerId: 'opponent', reason: 'timeout' }));
+    }
+    openModal('Время вышло!', 'Вы не успели сделать ход за 30 секунд. Поражение.', 'В меню', () => { closeModal(); showScreen('home'); });
+  } else {
+    if (gameMode === 'online' && ws && roomId) {
+      ws.send(JSON.stringify({ type: 'game_over', roomId, winnerId: userState.id, reason: 'timeout' }));
+    }
+    openModal('Победа!', 'У соперника закончилось время на ход.', 'В меню', () => { closeModal(); showScreen('home'); });
+  }
+}
 
 function toggleCamera() {
   haptic('light');
@@ -1178,6 +1343,7 @@ function initBoard() {
   forcedPiece = null;
   turn = 'w';
   isAnimating = false;
+  gameEnded = false;
 }
 
 function startBotGame() {
@@ -1189,6 +1355,7 @@ function startBotGame() {
   initBoard();
   showScreen('game');
   renderBoard();
+  resetTurnTimer();
 }
 
 function startOnlineSearch(mode) {
@@ -1211,6 +1378,7 @@ function startMultiplayerMatch(rId, color, opp) {
   initBoard();
   showScreen('game');
   renderBoard();
+  resetTurnTimer();
 }
 
 function getPieceCaptures(r, c) {
@@ -1354,7 +1522,7 @@ function animateAndApplyMove(fr, fc, m, callback) {
 }
 
 function onCellClick(r, c) {
-  if (turn !== myColor || isAnimating) return;
+  if (gameEnded || turn !== myColor || isAnimating) return;
   const found = validMoves.find(m => m.r === r && m.c === c);
   if (selected && found) {
     const from = { ...selected };
@@ -1369,14 +1537,16 @@ function onCellClick(r, c) {
         forcedPiece = { r: found.r, c: found.c };
         selected = { r: found.r, c: found.c };
         validMoves = getPieceCaptures(found.r, found.c);
+        resetTurnTimer();
         renderBoard();
         return;
       }
       forcedPiece = null;
       turn = myColor === 'w' ? 'b' : 'w';
+      resetTurnTimer();
       renderBoard();
       checkWin();
-      if (gameMode === 'bot' && turn === 'b') setTimeout(botMove, 320);
+      if (!gameEnded && gameMode === 'bot' && turn === 'b') setTimeout(botMove, 320);
     });
     return;
   }
@@ -1395,18 +1565,21 @@ function onCellClick(r, c) {
 }
 
 function botMove() {
+  if (gameEnded) return;
   const all = getAllMoves('b');
   if (!all.length) { checkWin(); return; }
   const pick = all[Math.floor(Math.random() * all.length)];
   animateAndApplyMove(pick.from.r, pick.from.c, pick.move, (hasMoreCap) => {
     if (hasMoreCap) {
       forcedPiece = { r: pick.move.r, c: pick.move.c };
+      resetTurnTimer();
       renderBoard();
       setTimeout(botMove, 280);
       return;
     }
     forcedPiece = null;
     turn = 'w';
+    resetTurnTimer();
     renderBoard();
     checkWin();
   });
@@ -1415,6 +1588,8 @@ function botMove() {
 function checkWin() {
   const oppColor = myColor === 'w' ? 'b' : 'w';
   if (getAllMoves(oppColor).length === 0) {
+    stopTurnTimer();
+    gameEnded = true;
     if (gameMode === 'online' && ws) {
       ws.send(JSON.stringify({ type: 'game_over', roomId, winnerId: userState.id }));
     } else {
@@ -1423,7 +1598,48 @@ function checkWin() {
   }
 }
 
+function offerDraw() {
+  if (gameEnded) return;
+  haptic('light');
+  if (gameMode === 'online' && ws && roomId) {
+    ws.send(JSON.stringify({ type: 'draw_offer', roomId }));
+    openModal('Предложение отправлено', 'Ожидаем ответа соперника на ничью...', 'Закрыть', closeModal);
+  } else {
+    openConfirmModal(
+      'Предложить ничью?',
+      'Завершить тренировочную партию с ботом вничью?',
+      'Ничья',
+      () => {
+        stopTurnTimer();
+        gameEnded = true;
+        closeModal();
+        showScreen('home');
+      },
+      'Продолжить',
+      closeModal
+    );
+  }
+}
+
+function confirmResign() {
+  if (gameEnded) return;
+  haptic('light');
+  openConfirmModal(
+    'Сдаться?',
+    'Вы действительно хотите сдаться и завершить партию?',
+    'Да, сдаться',
+    () => {
+      closeModal();
+      resignGame();
+    },
+    'Отмена',
+    closeModal
+  );
+}
+
 function resignGame() {
+  stopTurnTimer();
+  gameEnded = true;
   if (gameMode === 'online' && ws && roomId) {
     ws.send(JSON.stringify({ type: 'game_over', roomId, winnerId: 'opponent' }));
   }
