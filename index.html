@@ -91,7 +91,7 @@
   .btn-equipped { background: rgba(16,185,129,0.2); color: var(--green); border: 1px solid var(--green); }
   .btn-prev { background: var(--card-2); color: var(--muted); border: 1px solid var(--border); flex: 0 0 34px; display: flex; align-items: center; justify-content: center; }
 
-  /* СТИЛИ ШАШЕК И ДАМОК (ПРЕВЬЮ И ДОСКА) */
+  /* СТИЛИ ШАШЕК И ДАМОК */
   .checker-disc { width: 42px; height: 42px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 16px; font-weight: 900; transition: transform 0.15s; }
   .board .checker-disc { width: 78%; height: 78%; font-size: 14px; }
 
@@ -158,7 +158,7 @@
 <div class="screen active" id="screen-home">
   <div class="hero">
     <h1>CHECKERS STARS</h1>
-    <p>Русские шашки • Ладдер Dota 1 • 1 💎 = 1 ⭐</p>
+    <p>Русские шашки • 1 💎 = 1 ⭐</p>
   </div>
 
   <button class="menu-btn blue-card" onclick="startOnlineSearch('online')">
@@ -172,7 +172,7 @@
   </button>
 
   <button class="menu-btn" onclick="startOnlineSearch('vip')">
-    <div class="btn-left"><div class="btn-icon">👑</div><div><div class="btn-title">VIP-Комнаты (ELITE)</div><div class="btn-sub">Закрытый ладдер для владельцев ELITE статуса</div></div></div>
+    <div class="btn-left"><div class="btn-icon">👑</div><div><div class="btn-title">VIP-Комнаты (ELITE)</div><div class="btn-sub">Закрытый рейтинг для владельцев ELITE статуса</div></div></div>
     <div>➔</div>
   </button>
 
@@ -319,7 +319,7 @@ const ITEMS_DATA = [
   { id: 'prof_frame_anim', tab: 'profile', cat: 'frame', name: 'Animated Frame', price: 350, rarity: 'Legendary', rarClass: 'rar-legendary', preview: '<div class="avatar frame-anim">👑</div>', desc: 'Пульсирующая золотая анимация рамки.' },
   { id: 'prof_nick_color', tab: 'profile', cat: 'nick', name: 'Colored Nickname', price: 150, rarity: 'Rare', rarClass: 'rar-rare', preview: '<b class="nick-colored" style="font-size:15px">CHAMPION</b>', desc: 'Золотой градиентный цвет вашего ника.' },
   { id: 'prof_badge_champ', tab: 'profile', cat: 'badge', name: 'Champion Badge', price: 250, rarity: 'Epic', rarClass: 'rar-epic', preview: '<span style="font-size:28px">🏅</span>', desc: 'Медаль Чемпиона рядом с вашим именем.' },
-  { id: 'prof_badge_legend', tab: 'profile', cat: 'badge', name: 'Legend Badge', price: 400, rarity: 'Legendary', rarClass: 'rar-legendary', preview: '<span style="font-size:28px">⚜️</span>', desc: 'Герб Легенды ладдера.' },
+  { id: 'prof_badge_legend', tab: 'profile', cat: 'badge', name: 'Legend Badge', price: 400, rarity: 'Legendary', rarClass: 'rar-legendary', preview: '<span style="font-size:28px">⚜️</span>', desc: 'Герб Легенды рейтинга.' },
   { id: 'prof_bg_prem', tab: 'profile', cat: 'bg', name: 'Premium Profile BG', price: 200, rarity: 'Epic', rarClass: 'rar-epic', preview: '<div style="width:60px;height:40px;border-radius:8px;background:linear-gradient(135deg,#4c1d95,#b45309)"></div>', desc: 'Королевский фон карточки вашего профиля.' }
 ];
 
@@ -334,7 +334,7 @@ let ws = null;
 function connectWS() {
   ws = new WebSocket(WS_URL);
   ws.onopen = () => {
-    document.getElementById('conn-text').textContent = '🟢 Сервер онлайн • Магазин и ладдер активны';
+    document.getElementById('conn-text').textContent = '🟢 Сервер онлайн • Магазин и арена активны';
     ws.send(JSON.stringify({ type: 'auth', userId: userState.id, name: userState.name }));
   };
   ws.onmessage = (e) => {
@@ -528,7 +528,7 @@ function saveProfile() {
   showScreen('home');
 }
 
-// --- ЛОГИКА РУССКИХ ШАШЕК С ЛЕТАЮЩИМИ ДАМКАМИ И ЭФФЕКТАМИ ---
+// --- ЛОГИКА РУССКИХ ШАШЕК ---
 let board = [], selected = null, validMoves = [], turn = 'w', gameMode = 'bot', roomId = null, myColor = 'w', lastFx = null;
 
 function initBoard() {
@@ -581,7 +581,6 @@ function getPieceMoves(r, c) {
       }
     }
   } else {
-    // Летающая дамка (русские шашки)
     for (const [dr, dc] of dirs) {
       let step = 1, enemy = null;
       while (true) {
